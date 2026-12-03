@@ -9,6 +9,8 @@ from app.services.analyzer import analyze_repository
 from app.services.rag_ingestion import chunk_repository
 from app.services.rag_retriever import RepositoryRetriever
 from app.services.rag_manager import register_repository_index, clear_task_indexes
+from app.services.skill_extractor import extract_job_skills, SkillExtractionError
+from app.services.skill_matcher import match_skills_to_repositories
 
 logger = logging.getLogger(__name__)
 
@@ -103,6 +105,7 @@ async def run_assessment_pipeline(
 
         JOBS_DB[task_id]["status"] = "RUNNING_STATIC_ANALYSIS"
         repository_results = []
+        repository_chunks_by_name = {}
 
         for repository in selected_repositories:
             name = repository["name"]
@@ -127,6 +130,7 @@ async def run_assessment_pipeline(
             # A RAG failure must not prevent the static assessment from running.
             try:
                 chunks = await asyncio.to_thread(chunk_repository, clone_path)
+                repository_chunks_by_name[name] = chunks
                 if not chunks:
                     repository_result["rag_status"] = "no_supported_content"
                 else:
@@ -169,17 +173,26 @@ async def run_assessment_pipeline(
         logger.info("Overall static score for %s: %s", username, overall_static_score)
 
         JOBS_DB[task_id]["status"] = "RUNNING_AI_EVALUATION"
-        await asyncio.sleep(2)
-        mock_ai_results = {
-            "jd_match_percentage": 82,
-            "matched_skills": ["JavaScript", "HTML"],
-            "interview_questions": [
-                (
-                    f"In your repository '{repo_names[0] if repo_names else 'project'}', "
-                    "how did you organize your frontend assets and state management?"
-                )
-            ],
-        }
+        job_match = {"status": "not_provided"}
+
+        if isinstance(job_description, str) and job_description.strip():
+            try:
+                extracted = await asyncio.to_thread(extract_job_skills, job_description)
+                job_match = {
+                    "status": "completed",
+                    **match_skills_to_repositories(
+                        extracted["required_skills"],
+                        repository_chunks_by_name,
+                    ),
+                    "must_have_count": extracted["must_have_count"],
+                    "nice_to_have_count": extracted["nice_to_have_count"],
+                }
+            except (SkillExtractionError, ValueError):
+                logger.exception("Job description skill extraction failed for task %s", task_id)
+                job_match = {
+                    "status": "extraction_failed",
+                    "message": "Could not extract technical requirements from the job description.",
+                }
 
         JOBS_DB[task_id]["status"] = "COMPLETED"
         JOBS_DB[task_id]["report"] = {
@@ -197,7 +210,7 @@ async def run_assessment_pipeline(
             ),
             "repositories": repository_results,
             "overall_static_score": overall_static_score,
-            "jd_match_and_interview": mock_ai_results,
+            "job_match": job_match,
         }
 
     except Exception as error:
