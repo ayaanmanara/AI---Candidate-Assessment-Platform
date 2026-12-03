@@ -76,18 +76,16 @@ def test_detects_deeply_nested_control_flow(tmp_path):
 
 
 def test_nested_function_complexity_is_not_counted_in_parent(tmp_path):
+    nested_conditions = "".join(
+        f"    if value == {index}:\n        pass\n"
+        for index in range(11)
+    )
     findings = _analyze(
         tmp_path,
-        """def outer():
-    def inner(value):
-        if value:
-            if value:
-                if value:
-                    if value:
-                        if value:
-                            return True
-    return False
-""",
+        "def outer():\n"
+        "    def inner(value):\n"
+        + nested_conditions
+        + "    return False\n",
     )
 
     assert not any(
