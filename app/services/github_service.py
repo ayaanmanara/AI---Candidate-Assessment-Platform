@@ -101,7 +101,6 @@ async def fetch_github_data(username: str) -> dict:
             raise GitHubAPIError(
     f"GitHub API Error: {response.status_code} - {response.text}"
 )
-
         data = response.json()
         if "errors" in data:
             raise GitHubAPIError(f"GraphQL Query Error: {data['errors']}")
