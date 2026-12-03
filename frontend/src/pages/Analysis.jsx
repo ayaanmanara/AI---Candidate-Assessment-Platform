@@ -25,6 +25,15 @@ function Analysis({ candidate, selectedRepositories, taskId }) {
   const [questionError, setQuestionError] = useState("");
 
   // ==========================================
+  // REPOSITORY Q&A STATE
+  // ==========================================
+
+  const [repositoryQuestion, setRepositoryQuestion] = useState("");
+  const [repositoryAnswer, setRepositoryAnswer] = useState(null);
+  const [askingRepositoryQuestion, setAskingRepositoryQuestion] = useState(false);
+  const [repositoryQuestionError, setRepositoryQuestionError] = useState("");
+
+  // ==========================================
   // ANALYSIS STATUS + REPORT
   // ==========================================
 
@@ -149,6 +158,59 @@ function Analysis({ candidate, selectedRepositories, taskId }) {
       setQuestionError(err.message);
     } finally {
       setGeneratingQuestions(false);
+    }
+  };
+
+  // ==========================================
+  // ASK A REPOSITORY QUESTION (RAG)
+  // ==========================================
+
+  const askRepositoryQuestion = async (event) => {
+    event.preventDefault();
+
+    if (!questionRepository) {
+      setRepositoryQuestionError("Please select a repository.");
+      return;
+    }
+
+    if (!repositoryQuestion.trim()) {
+      setRepositoryQuestionError("Enter a question about the repository.");
+      return;
+    }
+
+    try {
+      setAskingRepositoryQuestion(true);
+      setRepositoryQuestionError("");
+      setRepositoryAnswer(null);
+
+      const response = await fetch(
+        "http://127.0.0.1:8000/api/v1/repository-question",
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Accept: "application/json",
+          },
+          body: JSON.stringify({
+            task_id: taskId,
+            repository: questionRepository,
+            question: repositoryQuestion.trim(),
+          }),
+        },
+      );
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.detail || "Failed to answer repository question.");
+      }
+
+      setRepositoryAnswer(data);
+    } catch (err) {
+      console.error("REPOSITORY Q&A ERROR:", err);
+      setRepositoryQuestionError(err.message);
+    } finally {
+      setAskingRepositoryQuestion(false);
     }
   };
 
@@ -458,6 +520,74 @@ function Analysis({ candidate, selectedRepositories, taskId }) {
           {questionError && (
             <div className="question-error">{questionError}</div>
           )}
+
+          {/* ==========================================
+              REPOSITORY Q&A (RAG)
+              ========================================== */}
+
+          <section className="repository-qa">
+            <div className="repository-qa-header">
+              <span>[ REPOSITORY KNOWLEDGE BASE ]</span>
+              <h2>ASK THE CODE</h2>
+              <p>
+                Ask questions about the implementation. Answers are grounded
+                in retrieved repository files and include source locations.
+              </p>
+            </div>
+
+            <form onSubmit={askRepositoryQuestion}>
+              <label className="qa-input-label" htmlFor="repository-question">
+                YOUR QUESTION
+              </label>
+              <textarea
+                id="repository-question"
+                value={repositoryQuestion}
+                onChange={(event) => setRepositoryQuestion(event.target.value)}
+                placeholder="e.g. How does authentication work in this project?"
+                rows={4}
+                maxLength={2000}
+              />
+              <button
+                className="ask-repository-button"
+                type="submit"
+                disabled={askingRepositoryQuestion || !repositoryQuestion.trim()}
+              >
+                {askingRepositoryQuestion ? "SEARCHING CODE..." : "ASK REPOSITORY →"}
+              </button>
+            </form>
+
+            {repositoryQuestionError && (
+              <div className="question-error" role="alert">
+                {repositoryQuestionError}
+              </div>
+            )}
+
+            {repositoryAnswer && (
+              <div className="repository-answer" aria-live="polite">
+                {repositoryAnswer.insufficient_context && (
+                  <div className="qa-context-warning">
+                    INSUFFICIENT REPOSITORY EVIDENCE
+                  </div>
+                )}
+                <div className="qa-answer-label">[ AI RESPONSE ]</div>
+                <p>{repositoryAnswer.answer}</p>
+
+                {repositoryAnswer.sources?.length > 0 && (
+                  <div className="qa-sources">
+                    <strong>SOURCE FILES</strong>
+                    {repositoryAnswer.sources.map((source, index) => (
+                      <div className="qa-source" key={`${source.source}-${source.start_line}-${index}`}>
+                        <code>{source.source}</code>
+                        <span>
+                          L{source.start_line}–L{source.end_line}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+          </section>
 
           {/* ==========================================
               GENERATED QUESTION BANK
