@@ -1,15 +1,14 @@
-import uuid
 import asyncio
 import logging
-from typing import Dict, Any
+from typing import Any
 
-from app.services.github_service import fetch_github_data
-from app.services.repo_cloner import clone_repositories, cleanup_cloned_repos
 from app.services.analyzer import analyze_repository
+from app.services.github_service import fetch_github_data
 from app.services.rag_ingestion import chunk_repository
+from app.services.rag_manager import clear_task_indexes, register_repository_index
 from app.services.rag_retriever import RepositoryRetriever
-from app.services.rag_manager import register_repository_index, clear_task_indexes
-from app.services.skill_extractor import extract_job_skills, SkillExtractionError
+from app.services.repo_cloner import cleanup_cloned_repos, clone_repositories
+from app.services.skill_extractor import SkillExtractionError, extract_job_skills
 from app.services.skill_matcher import match_skills_to_repositories
 
 logger = logging.getLogger(__name__)
@@ -18,7 +17,7 @@ MAX_REPOSITORIES = 3
 
 # In-memory store for task states
 # In production, replace with Redis or Postgres
-JOBS_DB: Dict[str, Dict[str, Any]] = {}
+JOBS_DB: dict[str, dict[str, Any]] = {}
 
 
 def _select_repositories(raw_github: dict) -> list[dict]:

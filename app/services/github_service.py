@@ -1,5 +1,6 @@
 import os
 from pathlib import Path
+
 import httpx
 from dotenv import load_dotenv
 
@@ -77,7 +78,8 @@ query($username: String!) {
   }
 }
 """
-
+class GitHubAPIError(RuntimeError):
+    """Raised when the GitHub API returns an unsuccessful response."""
 async def fetch_github_data(username: str) -> dict:
     if not GITHUB_TOKEN:
         raise ValueError("GITHUB_TOKEN is missing in environment variables.")
@@ -96,11 +98,13 @@ async def fetch_github_data(username: str) -> dict:
         )
         
         if response.status_code != 200:
-            raise Exception(f"GitHub API Error: {response.status_code} - {response.text}")
+            raise GitHubAPIError(
+    f"GitHub API Error: {response.status_code} - {response.text}"
+)
 
         data = response.json()
         if "errors" in data:
-            raise Exception(f"GraphQL Query Error: {data['errors']}")
+            raise GitHubAPIError(f"GraphQL Query Error: {data['errors']}")
 
         user = data.get("data", {}).get("user")
         if not user:

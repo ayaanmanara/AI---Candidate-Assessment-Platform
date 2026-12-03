@@ -1,14 +1,13 @@
+import os
+import shutil
 import subprocess
 import tempfile
-import shutil
-import os
-from typing import List, Dict
 
 
 def clone_repositories(
-    repositories: List[dict],
+    repositories: list[dict],
     max_repos: int = 5
-) -> Dict[str, str]:
+) -> dict[str, str]:
     """
     Shallow clones the selected repositories into temporary system folders.
 
@@ -57,8 +56,7 @@ def clone_repositories(
                     temp_dir
                 ],
                 check=True,
-                stdout=subprocess.PIPE,
-                stderr=subprocess.PIPE,
+                capture_output=True,
                 text=True,
                 timeout=120
             )
@@ -88,7 +86,7 @@ def clone_repositories(
     return cloned_paths
 
 
-def cleanup_cloned_repos(repo_paths: Dict[str, str]):
+def cleanup_cloned_repos(repo_paths: dict[str, str]):
     """
     Deletes all temporary folders after analysis
     to prevent disk leaks.

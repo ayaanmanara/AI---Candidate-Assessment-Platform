@@ -45,11 +45,15 @@ class TestRepositoryRetriever(unittest.TestCase):
             ),
         )
         vectors = [[1.0, 0.0], [0.0, 1.0]]
-        with patch.dict(sys.modules, {"faiss": fake_faiss}):
-            with patch("app.services.rag_retriever._embed_texts",
-                       side_effect=[vectors, [[1.0, 0.0]]]):
-                retriever = RepositoryRetriever(self.chunks)
-                results = retriever.retrieve("How does authentication work?")
+        with (
+            patch.dict(sys.modules, {"faiss": fake_faiss}),
+            patch(
+                "app.services.rag_retriever._embed_texts",
+                side_effect=[vectors, [[1.0, 0.0]]],
+            ),
+        ):
+            retriever = RepositoryRetriever(self.chunks)
+            results = retriever.retrieve("How does authentication work?")
 
         self.assertEqual(results[0]["source"], "auth.py")
         self.assertEqual(results[0]["start_line"], 1)

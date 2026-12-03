@@ -2,7 +2,6 @@ from pathlib import Path
 
 from .js_analyzer import _get_language
 
-
 FUNCTION_COMPLEXITY_LIMIT = 10
 FUNCTION_LENGTH_LIMIT = 50
 PARAMETER_LIMIT = 5
@@ -95,12 +94,10 @@ def _function_metrics(function_node):
             "ternary_expression",
             "catch_clause",
             "switch_case",
-        }:
+        } or node.type == "binary_expression" and any(
+            child.type in {"&&", "||", "??"} for child in node.children
+        ):
             complexity += 1
-        elif node.type == "binary_expression":
-            if any(child.type in {"&&", "||", "??"} for child in node.children):
-                complexity += 1
-
         next_depth = nesting_depth
         if node.type in NESTING_NODES:
             next_depth += 1
@@ -184,13 +181,19 @@ def detect_javascript_code_smells(file_path: Path) -> list:
 
     # Keep the existing file-level complexity signal for compatibility.
     file_complexity = 1
+
     for node in _walk_nodes(root):
-        if node.type == "if_statement" or node.type in LOOP_NODES:
-            file_complexity += 1
-        elif node.type in {"ternary_expression", "catch_clause", "switch_case"}:
-            file_complexity += 1
-        elif node.type == "binary_expression" and any(
-            child.type in {"&&", "||", "??"} for child in node.children
+        if (
+            node.type == "if_statement"
+            or node.type in LOOP_NODES
+            or node.type in {"ternary_expression", "catch_clause", "switch_case"}
+            or (
+                node.type == "binary_expression"
+                and any(
+                    child.type in {"&&", "||", "??"}
+                    for child in node.children
+                )
+            )
         ):
             file_complexity += 1
 

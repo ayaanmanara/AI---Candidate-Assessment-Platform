@@ -1,10 +1,7 @@
 class User:
 
     def login(self, username):
-        if username:
-            return True
-
-        return False
+        return bool(username)
 
     def logout(self):
         print("logout")

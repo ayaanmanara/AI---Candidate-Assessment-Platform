@@ -1,6 +1,5 @@
 from pathlib import Path
 
-
 TEST_FILE_PATTERNS = [
     "test_*.py",
     "*_test.py",
