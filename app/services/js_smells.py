@@ -32,16 +32,30 @@ NESTING_NODES = LOOP_NODES | {
 
 
 def _function_name(node, source: bytes) -> str:
-    """Return a useful name for declarations, methods and callbacks."""
+    """Return a useful name for declarations, methods and assigned callbacks."""
+    name_types = {
+        "identifier",
+        "property_identifier",
+        "private_property_identifier",
+    }
     for child in node.children:
-        if child.type in {
-            "identifier",
-            "property_identifier",
-            "private_property_identifier",
-        }:
+        if child.type in name_types:
             return source[child.start_byte:child.end_byte].decode(
                 "utf-8", errors="replace"
             )
+
+    # Arrow/function expressions inherit a useful label from their assignment.
+    parent = node.parent
+    if parent is not None and parent.type in {
+        "variable_declarator",
+        "public_field_definition",
+        "pair",
+    }:
+        for child in parent.children:
+            if child.type in name_types:
+                return source[child.start_byte:child.end_byte].decode(
+                    "utf-8", errors="replace"
+                )
     return "anonymous function"
 
 
