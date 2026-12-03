@@ -1,94 +1,228 @@
-# GitHub Candidate Assessment Engine (Backend)
+# GitHub Candidate Assessment Platform
 
-Backend for the **AI - Candidate Assessment Platform**, an automated pipeline that evaluates a candidate's GitHub presence. It collects profile and repository metadata, shallow-clones repositories for static AST analysis, and produces candidate scoring reports.
+A full-stack candidate assessment application that analyzes a candidate's public GitHub repositories and presents repository-level code quality metrics to an interviewer.
 
 > Final Year Project
 
 ## Features
 
-- Ingests GitHub profile and repository metadata through the GitHub GraphQL API
-- Shallow-clones candidate repositories for analysis
-- Static code analysis using AST parsing
-- Generates candidate scoring reports
-- Runs long evaluations as background tasks so API requests don't block
+### Assessment backend
+- Fetches public GitHub profile, contribution, and repository metadata through the GitHub GraphQL API.
+- Lets an interviewer select repositories for assessment (maximum of 3).
+- Shallow-clones selected repositories and cleans up temporary clones after analysis.
+- Runs static analysis on Python, JavaScript, JSX, TypeScript, and TSX source files.
+- Reports code metrics, complexity, code smells, potential secrets, test detection, and static scores.
+- Runs assessments as FastAPI background tasks and exposes status/report endpoints.
+- Generates repository-oriented interview questions with Gemini.
 
-## Tech Stack
+### AI and RAG components
+- Extracts technical skills from a job description with Gemini.
+- Safely ingests supported repository text files, skips common secret/config and generated directories, and creates source-line-aware chunks.
+- Embeds chunks with Gemini Embeddings and retrieves relevant code using an in-memory FAISS index.
+- Generates evidence-grounded repository answers with Gemini. Source paths and line ranges in returned citations come from retrieved chunk metadata.
 
-- **Framework:** FastAPI (Python 3.10+)
-- **Data source:** GitHub GraphQL API
-- **HTTP client:** HTTPX (async)
-- **Orchestration:** Asynchronous background tasks
+**Integration status:** RAG ingestion, retrieval, and answer-generation services have been added with unit tests. Interactive repository Q&A is not yet connected to the assessment pipeline or exposed as an API endpoint. Job-description skill extraction is also a service component; end-to-end matching integration is still in progress.
 
-## Project Structure
+## Tech stack
 
-```
+- **Backend:** Python 3.10+, FastAPI, Uvicorn
+- **AI:** Google Gemini API (google-genai)
+- **Retrieval:** FAISS and NumPy
+- **Static analysis:** Python AST and Tree-sitter
+- **GitHub data:** GitHub GraphQL API, HTTPX
+- **Frontend:** React 19 and Vite
+
+## Project structure
+
+```text
 .
 ├── app/
-│   ├── api/            # Route handlers and endpoints
-│   ├── services/       # GitHub GraphQL and repository-cloning services
-│   └── main.py         # FastAPI entry point
-├── frontend/           # Frontend client
-├── tests/              # Test suite
-├── test_repo/          # Sample repository used for testing
-├── test_github.py      # GitHub integration test script
-├── .env.example        # Example environment configuration
-├── requirements.txt    # Python dependencies
+│   ├── api/                 # FastAPI routes
+│   ├── services/            # GitHub, cloning, analysis, scoring, and RAG services
+│   ├── ai_service.py        # Gemini client
+│   ├── question_generator.py
+│   └── main.py              # FastAPI entry point
+├── frontend/                # React + Vite application
+├── tests/                   # Backend unit tests
+├── requirements-rag.txt     # Optional RAG dependencies
 └── README.md
 ```
 
-## Getting Started
+## Getting started
 
-### Prerequisites
+### 1. Prerequisites
 
-- Python 3.10 or newer
-- A GitHub personal access token (needed for the GraphQL API)
+Install Python 3.10+, Node.js and npm, Git, a GitHub personal access token, and a Gemini API key.
 
-### Installation
+### 2. Clone the feature branch
 
 ```bash
-git clone https://github.com/ayaanmanara/AI---Candidate-Assessment-Platform.git
+git clone --branch feature/ai-job-description-matching https://github.com/ayaanmanara/AI---Candidate-Assessment-Platform.git
 cd AI---Candidate-Assessment-Platform
-
-python -m venv venv
-source venv/bin/activate        # Windows: venv\Scripts\activate
-
-pip install -r requirements.txt
 ```
 
-### Configuration
-
-Copy the example environment file and fill in your values:
+If you already cloned the repository:
 
 ```bash
-cp .env.example .env
+git checkout feature/ai-job-description-matching
+git pull origin feature/ai-job-description-matching
 ```
 
-<!-- TODO: list the variables from .env.example (e.g. the GitHub token variable name) -->
+### 3. Create and activate a Python environment
 
-### Run the server
+macOS / Linux:
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+```
+
+Windows PowerShell:
+
+```powershell
+py -3 -m venv .venv
+.venv\Scripts\Activate.ps1
+```
+
+### 4. Install backend dependencies
+
+There is currently no base requirements.txt committed on this branch, so install the backend packages directly:
+
+```bash
+python -m pip install --upgrade pip
+pip install fastapi "uvicorn[standard]" httpx python-dotenv google-genai tree-sitter tree-sitter-javascript tree-sitter-typescript pytest
+```
+
+Install the additional dependencies used by RAG retrieval:
+
+```bash
+pip install -r requirements-rag.txt
+```
+
+FAISS installation depends on a compatible Python version and platform wheel.
+
+### 5. Configure environment variables
+
+Create a file named .env in the repository root:
+
+```dotenv
+GITHUB_TOKEN=your_github_personal_access_token
+GEMINI_API_KEY=your_gemini_api_key
+```
+
+Replace the placeholders with your own keys. Do not commit .env or share keys in screenshots/logs. The backend reads these variables when initializing GitHub and Gemini services.
+
+### 6. Start the backend
+
+From the repository root, with the virtual environment activated:
 
 ```bash
 uvicorn app.main:app --reload
 ```
 
-The API will be available at `http://127.0.0.1:8000`, with interactive docs at `http://127.0.0.1:8000/docs`.
+Backend: http://127.0.0.1:8000
 
-## Testing
+Interactive API docs: http://127.0.0.1:8000/docs
+
+Health check: http://127.0.0.1:8000/
+
+### 7. Start the frontend
+
+Open a second terminal:
 
 ```bash
-pytest tests/
+cd frontend
+npm install
+npm run dev
 ```
 
-<!-- TODO: confirm the test command and describe test_github.py -->
+Vite prints the frontend URL (usually http://localhost:5173). Keep the backend running in the first terminal. The current frontend calls http://127.0.0.1:8000.
 
-## Frontend
+## How to test locally
 
-<!-- TODO: add setup/run steps for the frontend/ directory -->
+### A. Run automated backend tests
 
-## API Overview
+From the repository root with the Python environment activated:
 
-<!-- TODO: document the main endpoints under app/api/ -->
+```bash
+pytest tests/ -v
+```
+
+Run only the RAG tests:
+
+```bash
+pytest tests/test_rag_ingestion.py tests/test_rag_retriever.py tests/test_rag_answerer.py -v
+```
+
+The RAG retrieval and answerer tests mock embedding/index and Gemini generation behavior. They should not make live Gemini requests. Real credentials are required to run the live application.
+
+### B. Check the backend
+
+Open http://127.0.0.1:8000/ or run:
+
+```bash
+curl http://127.0.0.1:8000/
+```
+
+Expected response:
+
+```json
+{"status":"running","service":"GitHub Candidate Assessment Backend"}
+```
+
+### C. Try the API
+
+1. Open http://127.0.0.1:8000/docs.
+2. Try GET /api/v1/test-gemini to check Gemini connectivity.
+3. Try GET /api/v1/repositories/{username} with a public GitHub username.
+4. Use POST /api/v1/analyze to start an assessment. Example request:
+
+```json
+{
+  "github_username": "octocat",
+  "selected_repositories": ["Spoon-Knife"],
+  "job_description": "Looking for experience with JavaScript, APIs, and testing."
+}
+```
+
+Use a repository actually returned by the repositories endpoint for your chosen username. The example above is illustrative.
+
+The analyze endpoint returns a task_id. Poll GET /api/v1/status/{task_id} until the status is COMPLETED or FAILED, then fetch GET /api/v1/report/{task_id}.
+
+The current API also includes POST /api/v1/generate-questions for generating interview questions from a completed assessment.
+
+### D. Run frontend checks
+
+From the frontend directory:
+
+```bash
+npm run lint
+npm run build
+```
+
+Then open the Vite URL and use the UI to enter a public GitHub username, select repositories, and start an assessment.
+
+### Notes
+
+- Repository cloning requires Git and network access to GitHub.
+- Assessments use public repositories and can take time depending on repository size and API/model response times.
+- The GitHub token and Gemini API key must be valid.
+- RAG ingestion/retrieval/answer generation are implemented as services, but the interactive repository-question endpoint and frontend Q&A panel are not yet wired up.
+- Do not interpret the current mock AI matching values in the assessment report as completed job-description matching.
+
+## Current API endpoints
+
+| Method | Endpoint | Purpose |
+|---|---|---|
+| GET | / | Backend health check |
+| GET | /api/v1/test-gemini | Test Gemini connectivity |
+| GET | /api/v1/test-question-generator | Test interview question generation |
+| GET | /api/v1/repositories/{username} | Fetch candidate profile and eligible repositories |
+| POST | /api/v1/analyze | Start a background assessment |
+| GET | /api/v1/status/{task_id} | Check assessment status |
+| GET | /api/v1/report/{task_id} | Retrieve a completed report |
+| POST | /api/v1/generate-questions | Generate interview questions for a repository |
 
 ## License
 
-<!-- TODO: add a license -->
+No license file is currently included.
