@@ -1,7 +1,7 @@
 import uuid
 import asyncio
 import logging
-from typing import Dict, Any
+from typing import Any
 
 from app.services.github_service import fetch_github_data
 from app.services.repo_cloner import clone_repositories, cleanup_cloned_repos
@@ -18,7 +18,7 @@ MAX_REPOSITORIES = 3
 
 # In-memory store for task states
 # In production, replace with Redis or Postgres
-JOBS_DB: Dict[str, Dict[str, Any]] = {}
+JOBS_DB: dict[str, dict[str, Any]] = {}
 
 
 def _select_repositories(raw_github: dict) -> list[dict]:
