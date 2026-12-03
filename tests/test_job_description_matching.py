@@ -8,7 +8,7 @@ class FakeRetriever:
         return []
 
 
-def _github_data(username):
+async def _github_data(username):
     return {
         "login": username,
         "avatarUrl": None,
