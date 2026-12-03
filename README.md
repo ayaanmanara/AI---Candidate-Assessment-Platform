@@ -14,6 +14,7 @@ A full-stack candidate assessment application that analyzes a candidate's public
 - Reports code metrics, complexity, code smells, potential secrets, test detection, and static scores.
 - Runs assessments as FastAPI background tasks and exposes status/report endpoints.
 - Generates repository-oriented interview questions with Gemini.
+- Accepts an optional job description, extracts technical requirements with Gemini, and compares them against indexed repository text with file/line evidence.
 
 ### AI and RAG components
 - Extracts technical skills from a job description with Gemini.
@@ -21,7 +22,7 @@ A full-stack candidate assessment application that analyzes a candidate's public
 - Embeds chunks with Gemini Embeddings and retrieves relevant code using an in-memory FAISS index.
 - Generates evidence-grounded repository answers with Gemini. Source paths and line ranges in returned citations come from retrieved chunk metadata.
 
-**Integration status:** Repository RAG is connected to the assessment pipeline. Each successfully cloned repository is chunked and indexed before temporary clone cleanup; the completed assessment exposes a repository-question endpoint that retrieves code and returns evidence-backed answers with file/line citations. Indexes are held in process memory and are lost when the backend restarts. Job-description skill extraction is still a service component; end-to-end matching integration remains in progress.
+**Integration status:** Repository RAG is connected to the assessment pipeline. Each successfully cloned repository is chunked and indexed before temporary clone cleanup; the completed assessment exposes a repository-question endpoint that retrieves code and returns evidence-backed answers with file/line citations. Indexes are held in process memory and are lost when the backend restarts. Job-description matching is also integrated: Gemini extracts explicit technical requirements, and a deterministic matcher checks for those skill names in indexed repository text, returning a weighted match percentage and source locations. This is a code-evidence signal, not proof of proficiency.
 
 ## Tech stack
 
@@ -221,7 +222,8 @@ Then open the Vite URL and use the UI to enter a public GitHub username, select 
 - The GitHub token and Gemini API key must be valid.
 - Repository RAG indexes are process-local and are lost on backend restart; a multi-worker or production deployment should move index metadata/storage to a shared persistent service.
 - If FAISS/Gemini indexing fails for a repository, the static assessment still completes and the report exposes its `rag_status`.
-- Do not interpret the current mock AI matching values in the assessment report as completed job-description matching.
+- Job-description matching is optional. Without a job description, the report returns job_match.status = "not_provided".
+- The current skill matcher checks for explicit skill-name mentions in indexed repository text; it does not yet assess depth of implementation or prove candidate proficiency.
 
 ## Current API endpoints
 
