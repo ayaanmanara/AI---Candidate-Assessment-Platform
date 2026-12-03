@@ -1,6 +1,5 @@
 import json
 import subprocess
-from pathlib import Path
 
 from app.services import quality_analyzer
 
