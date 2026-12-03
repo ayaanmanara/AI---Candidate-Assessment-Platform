@@ -1,19 +1,19 @@
 from app.ai_service import test_gemini
 from app.question_generator import generate_questions
 from fastapi import APIRouter, HTTPException, BackgroundTasks, status
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from typing import Optional
 import uuid
 
 
-from app.services.job_manager import JOBS_DB, run_assessment_pipeline, _select_repositories
+from app.services.job_manager import JOBS_DB, run_assessment_pipeline, _select_repositories, MAX_REPOSITORIES
 from app.services.github_service import fetch_github_data
 
 router = APIRouter()
 
 class AnalyzeRequest(BaseModel):
     github_username: str
-    selected_repositories: list[str]
+    selected_repositories: list[str] = Field(min_length=1, max_length=MAX_REPOSITORIES)
     job_description: Optional[str] = None
 class GenerateQuestionsRequest(BaseModel):
     task_id: str
@@ -141,7 +141,42 @@ async def get_repositories(username: str):
 async def start_analysis(request: AnalyzeRequest, background_tasks: BackgroundTasks):
     task_id = str(uuid.uuid4())
     
-    # Initialize the record in our tracker
+    if len(set(request.selected_repositories)) != len(request.selected_repositories):
+        raise HTTPException(
+            status_code=422,
+            detail="Duplicate repository selections are not allowed.",
+        )
+
+    # Only allow repositories returned by GitHub for this candidate.
+    try:
+        raw_github = await fetch_github_data(request.github_username)
+        eligible_repositories = _select_repositories(raw_github)
+        eligible_names = {
+            repository.get("name") for repository in eligible_repositories
+        }
+        unknown_names = [
+            name for name in request.selected_repositories
+            if name not in eligible_names
+        ]
+        if unknown_names:
+            raise HTTPException(
+                status_code=400,
+                detail=(
+                    "Repositories must belong to the candidate and must not "
+                    "be forks or archived: " + ", ".join(unknown_names)
+                ),
+            )
+    except HTTPException:
+        raise
+    except ValueError as error:
+        raise HTTPException(status_code=404, detail=str(error))
+    except Exception as error:
+        raise HTTPException(
+            status_code=502,
+            detail=f"Could not validate GitHub repositories: {str(error)}",
+        )
+
+    # Create the job only after selection validation succeeds.
     JOBS_DB[task_id] = {
         "status": "QUEUED",
         "username": request.github_username,
