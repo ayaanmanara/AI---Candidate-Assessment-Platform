@@ -34,5 +34,5 @@ class TestRagManager(unittest.TestCase):
         self.assertIs(get_repository_index("task-b", "api"), second)
 
 
-if __ __name__ == "__main__":
+if __name__ == "__main__":
     unittest.main()
