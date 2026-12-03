@@ -25,6 +25,15 @@ function Analysis({ candidate, selectedRepositories, taskId }) {
   const [questionError, setQuestionError] = useState("");
 
   // ==========================================
+  // REPOSITORY Q&A STATE
+  // ==========================================
+
+  const [repositoryQuestion, setRepositoryQuestion] = useState("");
+  const [repositoryAnswer, setRepositoryAnswer] = useState(null);
+  const [askingRepositoryQuestion, setAskingRepositoryQuestion] = useState(false);
+  const [repositoryQuestionError, setRepositoryQuestionError] = useState("");
+
+  // ==========================================
   // ANALYSIS STATUS + REPORT
   // ==========================================
 
@@ -153,6 +162,59 @@ function Analysis({ candidate, selectedRepositories, taskId }) {
   };
 
   // ==========================================
+  // ASK A REPOSITORY QUESTION (RAG)
+  // ==========================================
+
+  const askRepositoryQuestion = async (event) => {
+    event.preventDefault();
+
+    if (!questionRepository) {
+      setRepositoryQuestionError("Please select a repository.");
+      return;
+    }
+
+    if (!repositoryQuestion.trim()) {
+      setRepositoryQuestionError("Enter a question about the repository.");
+      return;
+    }
+
+    try {
+      setAskingRepositoryQuestion(true);
+      setRepositoryQuestionError("");
+      setRepositoryAnswer(null);
+
+      const response = await fetch(
+        "http://127.0.0.1:8000/api/v1/repository-question",
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Accept: "application/json",
+          },
+          body: JSON.stringify({
+            task_id: taskId,
+            repository: questionRepository,
+            question: repositoryQuestion.trim(),
+          }),
+        },
+      );
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.detail || "Failed to answer repository question.");
+      }
+
+      setRepositoryAnswer(data);
+    } catch (err) {
+      console.error("REPOSITORY Q&A ERROR:", err);
+      setRepositoryQuestionError(err.message);
+    } finally {
+      setAskingRepositoryQuestion(false);
+    }
+  };
+
+  // ==========================================
   // ANALYSIS RUNNING
   // ==========================================
 
@@ -255,6 +317,75 @@ function Analysis({ candidate, selectedRepositories, taskId }) {
           <small>/ 100</small>
         </div>
       </section>
+
+      {/* ==========================================
+          JOB DESCRIPTION MATCH
+          ========================================== */}
+
+      {report.job_match && report.job_match.status !== "not_provided" && (
+        <section className="job-match-panel">
+          <div className="job-match-heading">
+            <div>
+              <span>[ JOB DESCRIPTION ANALYSIS ]</span>
+              <h2>ROLE MATCH</h2>
+              <p>Technical requirements matched against text found in the selected repositories.</p>
+            </div>
+            {report.job_match.status === "completed" && (
+              <div className="job-match-score">
+                <strong>{report.job_match.match_percentage ?? "—"}</strong>
+                <small>{report.job_match.match_percentage == null ? "NO SKILLS" : "% MATCH"}</small>
+              </div>
+            )}
+          </div>
+
+          {report.job_match.status === "extraction_failed" && (
+            <p className="job-match-message">{report.job_match.message}</p>
+          )}
+
+          {report.job_match.status === "completed" && (
+            <>
+              <div className="job-match-summary">
+                <span>{report.job_match.matched_count} MATCHED</span>
+                <span>{report.job_match.missing_count} NOT FOUND</span>
+                <span>{report.job_match.must_have_count} MUST-HAVE</span>
+                <span>{report.job_match.nice_to_have_count} NICE-TO-HAVE</span>
+              </div>
+
+              {report.job_match.required_skills?.length > 0 ? (
+                <div className="job-skill-list">
+                  {report.job_match.required_skills.map((skill) => (
+                    <article className="job-skill-item" key={skill.name}>
+                      <div className="job-skill-title">
+                        <strong>{skill.name}</strong>
+                        <span className={skill.matched ? "skill-found" : "skill-missing"}>
+                          {skill.matched ? "FOUND IN CODE" : "NOT FOUND"}
+                        </span>
+                      </div>
+                      <div className="job-skill-meta">
+                        {skill.category.replaceAll("_", " ")} · {skill.importance.replaceAll("_", " ")}
+                      </div>
+                      {skill.evidence_from_jd && (
+                        <p className="job-skill-reason">JD: {skill.evidence_from_jd}</p>
+                      )}
+                      {skill.evidence?.map((source, index) => (
+                        <div className="job-skill-source" key={`${source.repository}-${source.source}-${index}`}>
+                          <code>{source.repository} / {source.source}</code>
+                          <span>L{source.start_line}–L{source.end_line}</span>
+                        </div>
+                      ))}
+                    </article>
+                  ))}
+                </div>
+              ) : (
+                <p className="job-match-message">No explicit technical skills were extracted from this job description.</p>
+              )}
+              <p className="job-match-disclaimer">
+                A skill is marked as found when its name appears in indexed repository text. This is an evidence signal, not a measure of proficiency.
+              </p>
+            </>
+          )}
+        </section>
+      )}
 
       {/* ==========================================
           REPORT + QUESTION GENERATOR
@@ -458,6 +589,74 @@ function Analysis({ candidate, selectedRepositories, taskId }) {
           {questionError && (
             <div className="question-error">{questionError}</div>
           )}
+
+          {/* ==========================================
+              REPOSITORY Q&A (RAG)
+              ========================================== */}
+
+          <section className="repository-qa">
+            <div className="repository-qa-header">
+              <span>[ REPOSITORY KNOWLEDGE BASE ]</span>
+              <h2>ASK THE CODE</h2>
+              <p>
+                Ask questions about the implementation. Answers are grounded
+                in retrieved repository files and include source locations.
+              </p>
+            </div>
+
+            <form onSubmit={askRepositoryQuestion}>
+              <label className="qa-input-label" htmlFor="repository-question">
+                YOUR QUESTION
+              </label>
+              <textarea
+                id="repository-question"
+                value={repositoryQuestion}
+                onChange={(event) => setRepositoryQuestion(event.target.value)}
+                placeholder="e.g. How does authentication work in this project?"
+                rows={4}
+                maxLength={2000}
+              />
+              <button
+                className="ask-repository-button"
+                type="submit"
+                disabled={askingRepositoryQuestion || !repositoryQuestion.trim()}
+              >
+                {askingRepositoryQuestion ? "SEARCHING CODE..." : "ASK REPOSITORY →"}
+              </button>
+            </form>
+
+            {repositoryQuestionError && (
+              <div className="question-error" role="alert">
+                {repositoryQuestionError}
+              </div>
+            )}
+
+            {repositoryAnswer && (
+              <div className="repository-answer" aria-live="polite">
+                {repositoryAnswer.insufficient_context && (
+                  <div className="qa-context-warning">
+                    INSUFFICIENT REPOSITORY EVIDENCE
+                  </div>
+                )}
+                <div className="qa-answer-label">[ AI RESPONSE ]</div>
+                <p>{repositoryAnswer.answer}</p>
+
+                {repositoryAnswer.sources?.length > 0 && (
+                  <div className="qa-sources">
+                    <strong>SOURCE FILES</strong>
+                    {repositoryAnswer.sources.map((source, index) => (
+                      <div className="qa-source" key={`${source.source}-${source.start_line}-${index}`}>
+                        <code>{source.source}</code>
+                        <span>
+                          L{source.start_line}–L{source.end_line}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+          </section>
 
           {/* ==========================================
               GENERATED QUESTION BANK

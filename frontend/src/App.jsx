@@ -17,6 +17,7 @@ function App() {
   const [selectedRepositories, setSelectedRepositories] = useState([]);
 
   const [taskId, setTaskId] = useState(null);
+  const [jobDescription, setJobDescription] = useState("");
 
   // ==========================================
   // STEP 1 — FETCH GITHUB PROFILE
@@ -76,7 +77,7 @@ function App() {
         body: JSON.stringify({
           github_username: username,
           selected_repositories: selectedRepositories,
-          job_description: null,
+          job_description: jobDescription.trim() || null,
         }),
       });
 
@@ -127,6 +128,8 @@ function App() {
         repositories={repositories}
         selectedRepositories={selectedRepositories}
         setSelectedRepositories={setSelectedRepositories}
+        jobDescription={jobDescription}
+        setJobDescription={setJobDescription}
         onAnalyze={startAnalysis}
       />
     );

@@ -5,6 +5,8 @@ function Candidate({
   repositories,
   selectedRepositories,
   setSelectedRepositories,
+  jobDescription,
+  setJobDescription,
   onAnalyze,
 }) {
   const toggleRepository = (repoName) => {
@@ -83,6 +85,21 @@ function Candidate({
           <span>REPOSITORIES</span>
           <strong>{repositories.length}</strong>
         </div>
+      </section>
+
+      {/* JOB DESCRIPTION */}
+      <section className="job-description-section">
+        <div className="section-label">[ ROLE REQUIREMENTS ]</div>
+        <h2>ADD JOB DESCRIPTION</h2>
+        <p>Optional — paste the job description to compare its technical requirements with evidence in the selected repositories.</p>
+        <textarea
+          value={jobDescription}
+          onChange={(event) => setJobDescription(event.target.value)}
+          placeholder="Paste the job description here..."
+          rows={6}
+          maxLength={20000}
+        />
+        <div className="job-description-count">{jobDescription.length.toLocaleString()} / 20,000 CHARACTERS</div>
       </section>
 
       {/* REPOSITORY SELECTION */}
