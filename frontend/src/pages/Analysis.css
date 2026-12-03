@@ -831,3 +831,171 @@
     gap: 5px;
   }
 }
+
+
+/* ==========================================
+   JOB DESCRIPTION MATCH PANEL
+   ========================================== */
+
+.job-match-panel {
+  margin: 0 8vw 45px;
+  padding: 28px;
+  border: 1px solid #29292d;
+  background: #0f0f11;
+}
+
+.job-match-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 24px;
+}
+
+.job-match-heading > div:first-child > span {
+  color: #77777e;
+  font-size: 9px;
+  letter-spacing: 1.5px;
+}
+
+.job-match-heading h2 {
+  margin: 10px 0;
+  font-size: 28px;
+  letter-spacing: -1px;
+}
+
+.job-match-heading p,
+.job-match-message {
+  color: #77777e;
+  font-size: 10px;
+  line-height: 1.6;
+}
+
+.job-match-score {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.job-match-score strong {
+  display: block;
+  font-size: 54px;
+  line-height: 1;
+}
+
+.job-match-score small {
+  color: #77777e;
+  font-size: 9px;
+  letter-spacing: 1px;
+}
+
+.job-match-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 18px;
+  margin: 22px 0;
+  padding: 14px 0;
+  border-top: 1px solid #29292d;
+  border-bottom: 1px solid #29292d;
+  color: #99999f;
+  font-size: 9px;
+  letter-spacing: 0.5px;
+}
+
+.job-skill-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.job-skill-item {
+  min-width: 0;
+  padding: 14px;
+  border: 1px solid #29292d;
+}
+
+.job-skill-title {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  font-size: 11px;
+}
+
+.skill-found,
+.skill-missing {
+  flex-shrink: 0;
+  font-size: 8px;
+  letter-spacing: 0.5px;
+}
+
+.skill-found {
+  color: #a8c9a5;
+}
+
+.skill-missing {
+  color: #d6b56d;
+}
+
+.job-skill-meta {
+  margin-top: 7px;
+  color: #66666d;
+  font-size: 8px;
+  text-transform: uppercase;
+}
+
+.job-skill-reason {
+  margin: 10px 0 0;
+  color: #77777e;
+  font-size: 9px;
+  line-height: 1.5;
+}
+
+.job-skill-source {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px solid #222226;
+  font-size: 8px;
+}
+
+.job-skill-source code {
+  color: #c7c7c3;
+  overflow-wrap: anywhere;
+}
+
+.job-skill-source span {
+  flex-shrink: 0;
+  color: #77777e;
+}
+
+.job-match-disclaimer {
+  margin: 18px 0 0;
+  color: #55555c;
+  font-size: 9px;
+  line-height: 1.5;
+}
+
+@media (max-width: 800px) {
+  .job-match-panel {
+    margin: 0 20px 35px;
+    padding: 20px;
+  }
+
+  .job-match-heading {
+    flex-direction: column;
+  }
+
+  .job-match-score {
+    text-align: left;
+  }
+
+  .job-skill-list {
+    grid-template-columns: 1fr;
+  }
+
+  .job-skill-source {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+}
