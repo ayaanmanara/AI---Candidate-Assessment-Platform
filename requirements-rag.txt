@@ -1,0 +1,3 @@
+# Optional dependencies for repository RAG (install alongside the project's base requirements).
+faiss-cpu>=1.8.0
+numpy>=1.26.0
