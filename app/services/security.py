@@ -1,7 +1,6 @@
 import re
 from pathlib import Path
 
-
 SECRET_PATTERNS = [
     re.compile(r'(?i)(api[_-]?key)\s*[:=]\s*["\'][^"\']+["\']'),
     re.compile(r'(?i)(secret[_-]?key)\s*[:=]\s*["\'][^"\']+["\']'),
@@ -20,7 +19,7 @@ def scan_file_for_secrets(file_path: Path) -> list:
             errors="ignore"
         ).splitlines()
 
-    except Exception:
+    except (OSError, UnicodeError):
         return findings
 
     for line_number, line in enumerate(lines, start=1):

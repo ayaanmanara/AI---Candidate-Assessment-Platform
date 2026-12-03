@@ -1,8 +1,8 @@
 from pathlib import Path
 
-from tree_sitter import Language, Parser
 import tree_sitter_javascript as javascript
 import tree_sitter_typescript as typescript
+from tree_sitter import Language, Parser
 
 
 def _get_language(file_path: Path):

@@ -1,6 +1,5 @@
 from app.services.analyzer import analyze_repository
 
-
 result = analyze_repository("test_repo")
 
 

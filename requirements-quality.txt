@@ -1,0 +1,5 @@
+# Optional development dependencies for Python code-quality analysis.
+# Install alongside the backend dependencies with:
+# python -m pip install -r requirements-quality.txt
+ruff>=0.11.0
+radon>=6.0.1

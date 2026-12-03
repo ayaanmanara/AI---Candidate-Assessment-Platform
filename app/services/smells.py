@@ -3,7 +3,6 @@ from pathlib import Path
 
 from .metrics import calculate_complexity
 
-
 FUNCTION_COMPLEXITY_LIMIT = 10
 FUNCTION_LENGTH_LIMIT = 50
 PARAMETER_LIMIT = 5

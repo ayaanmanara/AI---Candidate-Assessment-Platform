@@ -1,5 +1,6 @@
 import os
 from pathlib import Path
+
 import httpx
 from dotenv import load_dotenv
 

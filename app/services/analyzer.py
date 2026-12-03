@@ -2,13 +2,13 @@ from pathlib import Path
 
 from .ast_analyzer import analyze_python_file
 from .js_analyzer import analyze_javascript_file
-from .metrics import calculate_loc
-from .security import scan_file_for_secrets
-from .test_detector import detect_tests
-from .smells import detect_code_smells
-from .scoring import calculate_static_score
 from .js_smells import detect_javascript_code_smells
-
+from .metrics import calculate_loc
+from .quality_analyzer import analyze_python_quality
+from .scoring import calculate_static_score
+from .security import scan_file_for_secrets
+from .smells import detect_code_smells
+from .test_detector import detect_tests
 
 SUPPORTED_EXTENSIONS = {
     ".py",
@@ -191,6 +191,16 @@ def analyze_repository(repo_path: str) -> dict:
         })
 
     # --------------------------------------------------
+    # PYTHON QUALITY ANALYSIS (RUFF + RADON)
+    # --------------------------------------------------
+
+    python_source_files = [
+        path for path in source_files
+        if path.suffix.lower() == ".py"
+    ]
+    quality_result = analyze_python_quality(repo, python_source_files)
+
+    # --------------------------------------------------
     # TEST DETECTION
     # --------------------------------------------------
 
@@ -245,6 +255,8 @@ def analyze_repository(repo_path: str) -> dict:
         "tests": test_result,
 
         "static_score": static_score,
+
+        "quality": quality_result,
 
         "files": file_results,
     }

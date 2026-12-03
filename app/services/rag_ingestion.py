@@ -5,9 +5,8 @@ bounded set of text files from a cloned repository and preserves source
 locations so later retrieval can cite the original implementation.
 """
 
+from collections.abc import Iterator
 from pathlib import Path
-import re
-from typing import Iterator
 
 SUPPORTED_EXTENSIONS = {
     ".py", ".js", ".jsx", ".ts", ".tsx",

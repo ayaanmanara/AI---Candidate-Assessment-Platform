@@ -1,6 +1,5 @@
-from pathlib import Path
 import ast
-
+from pathlib import Path
 
 PYTHON_EXTENSIONS = {
     ".py",
