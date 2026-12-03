@@ -1,7 +1,10 @@
+import os
 import sys
 import types
 import unittest
 from unittest.mock import patch
+
+os.environ.setdefault("GEMINI_API_KEY", "test-key")
 
 from app.services.rag_retriever import RepositoryRetriever
 
