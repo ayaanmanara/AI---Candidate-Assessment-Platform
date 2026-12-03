@@ -21,7 +21,7 @@ A full-stack candidate assessment application that analyzes a candidate's public
 - Embeds chunks with Gemini Embeddings and retrieves relevant code using an in-memory FAISS index.
 - Generates evidence-grounded repository answers with Gemini. Source paths and line ranges in returned citations come from retrieved chunk metadata.
 
-**Integration status:** RAG ingestion, retrieval, and answer-generation services have been added with unit tests. Interactive repository Q&A is not yet connected to the assessment pipeline or exposed as an API endpoint. Job-description skill extraction is also a service component; end-to-end matching integration is still in progress.
+**Integration status:** Repository RAG is connected to the assessment pipeline. Each successfully cloned repository is chunked and indexed before temporary clone cleanup; the completed assessment exposes a repository-question endpoint that retrieves code and returns evidence-backed answers with file/line citations. Indexes are held in process memory and are lost when the backend restarts. Job-description skill extraction is still a service component; end-to-end matching integration remains in progress.
 
 ## Tech stack
 
@@ -154,7 +154,7 @@ Run only the RAG tests:
 pytest tests/test_rag_ingestion.py tests/test_rag_retriever.py tests/test_rag_answerer.py -v
 ```
 
-The RAG retrieval and answerer tests mock embedding/index and Gemini generation behavior. They should not make live Gemini requests. Real credentials are required to run the live application.
+The RAG retrieval, answerer, index-manager, and repository-question endpoint tests mock embedding/index and Gemini generation behavior. They should not make live Gemini requests. Real credentials and the optional FAISS dependencies are required to build live repository indexes.
 
 ### B. Check the backend
 
@@ -189,7 +189,19 @@ Use a repository actually returned by the repositories endpoint for your chosen 
 
 The analyze endpoint returns a task_id. Poll GET /api/v1/status/{task_id} until the status is COMPLETED or FAILED, then fetch GET /api/v1/report/{task_id}.
 
-The current API also includes POST /api/v1/generate-questions for generating interview questions from a completed assessment.
+After the assessment is COMPLETED, ask a question about one of the repositories included in the report:
+
+```json
+{
+  "task_id": "task-id-from-the-analyze-response",
+  "repository": "Spoon-Knife",
+  "question": "How does this project handle authentication?"
+}
+```
+
+Send this body to POST /api/v1/repository-question. The response contains an answer, an `insufficient_context` flag, and source file paths with inclusive line ranges.
+
+The API also includes POST /api/v1/generate-questions for generating interview questions and POST /api/v1/repository-question for asking evidence-grounded questions about a selected repository in a completed assessment. Example repository-question request:
 
 ### D. Run frontend checks
 
@@ -207,7 +219,8 @@ Then open the Vite URL and use the UI to enter a public GitHub username, select 
 - Repository cloning requires Git and network access to GitHub.
 - Assessments use public repositories and can take time depending on repository size and API/model response times.
 - The GitHub token and Gemini API key must be valid.
-- RAG ingestion/retrieval/answer generation are implemented as services, but the interactive repository-question endpoint and frontend Q&A panel are not yet wired up.
+- Repository RAG indexes are process-local and are lost on backend restart; a multi-worker or production deployment should move index metadata/storage to a shared persistent service.
+- If FAISS/Gemini indexing fails for a repository, the static assessment still completes and the report exposes its `rag_status`.
 - Do not interpret the current mock AI matching values in the assessment report as completed job-description matching.
 
 ## Current API endpoints
@@ -222,6 +235,7 @@ Then open the Vite URL and use the UI to enter a public GitHub username, select 
 | GET | /api/v1/status/{task_id} | Check assessment status |
 | GET | /api/v1/report/{task_id} | Retrieve a completed report |
 | POST | /api/v1/generate-questions | Generate interview questions for a repository |
+| POST | /api/v1/repository-question | Ask a question about retrieved repository code |
 
 ## License
 
