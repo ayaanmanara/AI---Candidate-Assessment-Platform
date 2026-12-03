@@ -20,7 +20,7 @@ router = APIRouter()
 class AnalyzeRequest(BaseModel):
     github_username: str
     selected_repositories: list[str] = Field(min_length=1, max_length=MAX_REPOSITORIES)
-    job_description: Optional[str] = None
+    job_description: Optional[str] = Field(default=None, max_length=20000)
 
 
 class GenerateQuestionsRequest(BaseModel):
