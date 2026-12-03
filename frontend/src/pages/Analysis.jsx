@@ -319,6 +319,75 @@ function Analysis({ candidate, selectedRepositories, taskId }) {
       </section>
 
       {/* ==========================================
+          JOB DESCRIPTION MATCH
+          ========================================== */}
+
+      {report.job_match && report.job_match.status !== "not_provided" && (
+        <section className="job-match-panel">
+          <div className="job-match-heading">
+            <div>
+              <span>[ JOB DESCRIPTION ANALYSIS ]</span>
+              <h2>ROLE MATCH</h2>
+              <p>Technical requirements matched against text found in the selected repositories.</p>
+            </div>
+            {report.job_match.status === "completed" && (
+              <div className="job-match-score">
+                <strong>{report.job_match.match_percentage ?? "—"}</strong>
+                <small>{report.job_match.match_percentage == null ? "NO SKILLS" : "% MATCH"}</small>
+              </div>
+            )}
+          </div>
+
+          {report.job_match.status === "extraction_failed" && (
+            <p className="job-match-message">{report.job_match.message}</p>
+          )}
+
+          {report.job_match.status === "completed" && (
+            <>
+              <div className="job-match-summary">
+                <span>{report.job_match.matched_count} MATCHED</span>
+                <span>{report.job_match.missing_count} NOT FOUND</span>
+                <span>{report.job_match.must_have_count} MUST-HAVE</span>
+                <span>{report.job_match.nice_to_have_count} NICE-TO-HAVE</span>
+              </div>
+
+              {report.job_match.required_skills?.length > 0 ? (
+                <div className="job-skill-list">
+                  {report.job_match.required_skills.map((skill) => (
+                    <article className="job-skill-item" key={skill.name}>
+                      <div className="job-skill-title">
+                        <strong>{skill.name}</strong>
+                        <span className={skill.matched ? "skill-found" : "skill-missing"}>
+                          {skill.matched ? "FOUND IN CODE" : "NOT FOUND"}
+                        </span>
+                      </div>
+                      <div className="job-skill-meta">
+                        {skill.category.replaceAll("_", " ")} · {skill.importance.replaceAll("_", " ")}
+                      </div>
+                      {skill.evidence_from_jd && (
+                        <p className="job-skill-reason">JD: {skill.evidence_from_jd}</p>
+                      )}
+                      {skill.evidence?.map((source, index) => (
+                        <div className="job-skill-source" key={`${source.repository}-${source.source}-${index}`}>
+                          <code>{source.repository} / {source.source}</code>
+                          <span>L{source.start_line}–L{source.end_line}</span>
+                        </div>
+                      ))}
+                    </article>
+                  ))}
+                </div>
+              ) : (
+                <p className="job-match-message">No explicit technical skills were extracted from this job description.</p>
+              )}
+              <p className="job-match-disclaimer">
+                A skill is marked as found when its name appears in indexed repository text. This is an evidence signal, not a measure of proficiency.
+              </p>
+            </>
+          )}
+        </section>
+      )}
+
+      {/* ==========================================
           REPORT + QUESTION GENERATOR
           ========================================== */}
 
