@@ -105,7 +105,9 @@ async def run_assessment_pipeline(
         JOBS_DB[task_id]["status"] = "RUNNING_STATIC_ANALYSIS"
         repository_results = []
         repository_chunks_by_name = {}
+        repository_results_by_name = {}
 
+        # Run static analysis first, without waiting for Gemini embeddings.
         for repository in selected_repositories:
             name = repository["name"]
             repository_result = {
@@ -113,8 +115,8 @@ async def run_assessment_pipeline(
                 "url": repository.get("url") or f"https://github.com/{username}/{name}",
                 "rag_status": "unavailable",
             }
-            clone_path = cloned_paths.get(name)
 
+            clone_path = cloned_paths.get(name)
             if not clone_path:
                 repository_result.update({
                     "status": "clone_failed",
@@ -122,24 +124,9 @@ async def run_assessment_pipeline(
                     "rag_status": "clone_failed",
                 })
                 repository_results.append(repository_result)
+                repository_results_by_name[name] = repository_result
                 logger.warning("Skipping %s because cloning failed", name)
                 continue
-
-            # Build the RAG index before the temporary clone is cleaned up.
-            # A RAG failure must not prevent the static assessment from running.
-            try:
-                chunks = await asyncio.to_thread(chunk_repository, clone_path)
-                repository_chunks_by_name[name] = chunks
-                if not chunks:
-                    repository_result["rag_status"] = "no_supported_content"
-                else:
-                    retriever = await asyncio.to_thread(RepositoryRetriever, chunks)
-                    register_repository_index(task_id, name, retriever)
-                    repository_result["rag_status"] = "ready"
-                    repository_result["rag_chunks_indexed"] = len(chunks)
-            except Exception:
-                repository_result["rag_status"] = "indexing_failed"
-                logger.exception("RAG indexing failed for repository %s", name)
 
             try:
                 logger.info("Starting static analysis for %s at %s", name, clone_path)
@@ -151,7 +138,7 @@ async def run_assessment_pipeline(
                         "analysis": analysis,
                         "static_score": None,
                     })
-                    logger.info("Repository %s has no Python files", name)
+                    logger.info("Repository %s has no supported source files", name)
                 else:
                     repository_result.update({
                         "status": "analyzed",
@@ -162,11 +149,53 @@ async def run_assessment_pipeline(
                         "Completed static analysis for %s with score %s",
                         name, analysis["static_score"]["total_score"],
                     )
+
             except Exception as error:
-                repository_result.update({"status": "analysis_failed", "error": str(error)})
+                repository_result.update({
+                    "status": "analysis_failed",
+                    "error": str(error),
+                })
                 logger.exception("Static analysis failed for %s", name)
 
             repository_results.append(repository_result)
+            repository_results_by_name[name] = repository_result
+
+        # Static analysis is complete. Build RAG indexes afterward.
+        JOBS_DB[task_id]["status"] = "RUNNING_AI_EVALUATION"
+
+        for repository in selected_repositories:
+            name = repository["name"]
+            clone_path = cloned_paths.get(name)
+            repository_result = repository_results_by_name.get(name)
+
+            if not clone_path or repository_result is None:
+                continue
+
+            try:
+                logger.info("Starting RAG indexing for repository %s", name)
+
+                chunks = await asyncio.to_thread(chunk_repository, clone_path)
+                repository_chunks_by_name[name] = chunks
+
+                if not chunks:
+                    repository_result["rag_status"] = "no_supported_content"
+                    logger.info("No supported RAG content found for %s", name)
+                    continue
+
+                retriever = await asyncio.to_thread(RepositoryRetriever, chunks)
+                register_repository_index(task_id, name, retriever)
+
+                repository_result["rag_status"] = "ready"
+                repository_result["rag_chunks_indexed"] = len(chunks)
+
+                logger.info(
+                    "Completed RAG indexing for %s: %s chunks",
+                    name, len(chunks),
+                )
+
+            except Exception:
+                repository_result["rag_status"] = "indexing_failed"
+                logger.exception("RAG indexing failed for repository %s", name)
 
         overall_static_score = _calculate_overall_score(repository_results)
         logger.info("Overall static score for %s: %s", username, overall_static_score)

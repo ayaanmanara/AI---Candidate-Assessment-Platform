@@ -23,9 +23,9 @@ IGNORED_FILENAMES = {
     "package-lock.json", "yarn.lock", "pnpm-lock.yaml",
 }
 MAX_FILE_BYTES = 512_000
-MAX_FILES = 500
-MAX_CHUNKS = 2_000
-MAX_CHUNK_CHARS = 4_000
+MAX_FILES = 200
+MAX_CHUNKS = 300
+MAX_CHUNK_CHARS = 2_000
 OVERLAP_LINES = 8
 
 
