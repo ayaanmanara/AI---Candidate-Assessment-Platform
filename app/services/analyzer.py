@@ -53,41 +53,47 @@ def analyze_repository(repo_path: str) -> dict:
     # FIND SUPPORTED SOURCE FILES
     # --------------------------------------------------
 
+
     source_files = []
 
-    for path in repo.rglob("*"):
-        if not path.is_file():
-            continue
+    for root, dirnames, filenames in repo.walk():
+        # Prune ignored directories before traversing them.
+        dirnames[:] = [
+            dirname
+            for dirname in dirnames
+            if dirname not in IGNORED_DIRECTORIES
+        ]
 
-        if path.suffix.lower() not in SUPPORTED_EXTENSIONS:
-            continue
+        for filename in filenames:
+            path = root / filename
 
-        if any(
-            ignored in path.parts
-            for ignored in IGNORED_DIRECTORIES
-        ):
-            continue
+            if not path.is_file():
+                continue
 
-        # Keep test files out of production source analysis.
-        path_parts = {part.lower() for part in path.parts}
+            if path.suffix.lower() not in SUPPORTED_EXTENSIONS:
+                continue
 
-        if (
-            "test" in path_parts
-            or "tests" in path_parts
-            or path.name.lower().startswith("test_")
-            or path.name.lower().endswith("_test.py")
-            or path.name.lower().endswith(".test.js")
-            or path.name.lower().endswith(".test.jsx")
-            or path.name.lower().endswith(".test.ts")
-            or path.name.lower().endswith(".test.tsx")
-            or path.name.lower().endswith(".spec.js")
-            or path.name.lower().endswith(".spec.jsx")
-            or path.name.lower().endswith(".spec.ts")
-            or path.name.lower().endswith(".spec.tsx")
-        ):
-            continue
+            # Keep test files out of production source analysis.
+            path_parts = {part.lower() for part in path.parts}
 
-        source_files.append(path)
+            if (
+                "test" in path_parts
+                or "tests" in path_parts
+                or path.name.lower().startswith("test_")
+                or path.name.lower().endswith("_test.py")
+                or path.name.lower().endswith(".test.js")
+                or path.name.lower().endswith(".test.jsx")
+                or path.name.lower().endswith(".test.ts")
+                or path.name.lower().endswith(".test.tsx")
+                or path.name.lower().endswith(".spec.js")
+                or path.name.lower().endswith(".spec.jsx")
+                or path.name.lower().endswith(".spec.ts")
+                or path.name.lower().endswith(".spec.tsx")
+            ):
+                continue
+
+            source_files.append(path)
+
 
     # --------------------------------------------------
     # INITIALIZE RESULTS
