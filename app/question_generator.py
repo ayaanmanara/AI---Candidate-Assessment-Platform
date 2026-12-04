@@ -1,6 +1,6 @@
-from app.ai_service import client
 import json
 
+from app.ai_service import client
 
 QUESTION_CATEGORIES = [
     "Repository-Based",

@@ -1,18 +1,22 @@
-from app.ai_service import test_gemini
-from app.question_generator import generate_questions
-from fastapi import APIRouter, HTTPException, BackgroundTasks, status
-from pydantic import BaseModel, Field
-from typing import Optional
 import asyncio
 import uuid
 
+import httpx
+from fastapi import APIRouter, BackgroundTasks, HTTPException, status
+from pydantic import BaseModel, Field
+
+from app.ai_service import test_gemini
+from app.question_generator import generate_questions
+from app.services.github_service import GitHubAPIError, fetch_github_data
 from app.services.job_manager import (
-    JOBS_DB, run_assessment_pipeline, _select_repositories, MAX_REPOSITORIES,
+    JOBS_DB,
+    MAX_REPOSITORIES,
+    _select_repositories,
+    run_assessment_pipeline,
 )
-from app.services.github_service import fetch_github_data
+from app.services.rag_answerer import RepositoryAnswerError, answer_repository_question
 from app.services.rag_manager import get_repository_index
 from app.services.rag_retriever import RepositoryIndexError
-from app.services.rag_answerer import answer_repository_question, RepositoryAnswerError
 
 router = APIRouter()
 
@@ -20,14 +24,14 @@ router = APIRouter()
 class AnalyzeRequest(BaseModel):
     github_username: str
     selected_repositories: list[str] = Field(min_length=1, max_length=MAX_REPOSITORIES)
-    job_description: Optional[str] = Field(default=None, max_length=20000)
+    job_description: str | None = Field(default=None, max_length=20000)
 
 
 class GenerateQuestionsRequest(BaseModel):
     task_id: str
     repository: str
     selected_categories: list[str]
-    job_description: Optional[str] = None
+    job_description: str | None = None
 
 
 class RepositoryQuestionRequest(BaseModel):
@@ -102,8 +106,8 @@ async def get_repositories(username: str):
         }
     except ValueError as error:
         raise HTTPException(status_code=404, detail=str(error))
-    except Exception as error:
-        raise HTTPException(status_code=500, detail=f"Failed to fetch repositories: {str(error)}")
+    except (GitHubAPIError, httpx.HTTPError) as error:
+        raise HTTPException(status_code=500, detail=f"Failed to fetch repositories: {error!s}")
 
 
 @router.post("/analyze", status_code=status.HTTP_202_ACCEPTED)
@@ -131,8 +135,8 @@ async def start_analysis(request: AnalyzeRequest, background_tasks: BackgroundTa
         raise
     except ValueError as error:
         raise HTTPException(status_code=404, detail=str(error))
-    except Exception as error:
-        raise HTTPException(status_code=502, detail=f"Could not validate GitHub repositories: {str(error)}")
+    except (GitHubAPIError, httpx.HTTPError) as error:
+        raise HTTPException(status_code=502, detail=f"Could not validate GitHub repositories: {error!s}")
 
     JOBS_DB[task_id] = {
         "status": "QUEUED", "username": request.github_username, "report": None, "error": None,
